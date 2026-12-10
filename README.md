@@ -1,41 +1,19 @@
-# Adivina el Número — Fase 3
+# Adivina el Número v1.0
+Mateo Fernández y Diego García — UIDE.
 
-Proyecto integrador de Lógica de Programación. Integrantes: Mateo Fernández y Diego García.
-
-## Descripción
-Juego para dos personas: cada participante adivina un número secreto entre 1 y 20. Gana quien acierte con menos intentos. El historial de resultados se comparte con C++ mediante CSV.
-
-## Estructura
-- `python_juego/logica.py`: validaciones, pila de intentos y vector de estados.
-- `python_juego/juego.py`: versión de consola y registro CSV.
-- `python_juego/interfaz.py`: interfaz gráfica inicial con Tkinter.
-- `python_juego/historial.csv`: encabezado de resultados (se añaden filas al jugar).
-- `cpp_datos/nodo.h`: nodo de lista enlazada simple.
-- `cpp_datos/ranking.cpp`: lectura del CSV, lista enlazada y burbuja.
-- `cpp_datos/main.cpp`: punto de entrada de C++.
-- `diagramas/`: documentación de fases anteriores.
-- `docs/BITACORA.md`: plantilla de bitácora que debe verificarse con hechos reales.
-- Video explicativo de Fase 3: enlace de Google Drive en la sección siguiente.
-
-## Video explicativo de la Fase 3
-[Ver video explicativo en Google Drive](https://drive.google.com/file/d/1aZEozr-VNM_V463jvc8mlbIOYrxPNRoc/view?usp=
-## Ejecutar
-Se requiere Python 3 con Tkinter y compilador C++17.
-
-```bash
-python python_juego/juego.py
+## Windows (terminal VS Code, raíz del proyecto)
+```sh
+g++ -std=c++17 -O2 cpp_datos/main.cpp -o cpp_datos/motor.exe
 python python_juego/interfaz.py
-# Desde la carpeta raíz del proyecto:
-g++ -std=c++17 cpp_datos/main.cpp cpp_datos/ranking.cpp -o ranking
-./ranking python_juego/historial.csv
 ```
+Linux/macOS: compilar con `g++ -std=c++17 -O2 cpp_datos/main.cpp -o cpp_datos/motor` y ejecutar con `python3`. Requiere Python 3.9+, Tkinter y compilador C++17. Si falta el motor, Python intenta compilarlo. No hay ranking alternativo en Python.
 
-En Windows, ejecutar `ranking.exe python_juego/historial.csv`.
+## Flujo
+Python cierra registros.csv, invoca C++ con subprocess.run y lee ranking.csv. C++ registra alias en lista enlazada, ordena por victorias y alias, y libera nodos mediante destructor. El motor conserva la búsqueda por alias exacto mediante argumentos de consola; no hay botón de búsqueda en la interfaz. El ranking completo se regenera al consultarlo. Usar alias sin comillas ni punto y coma. No publicar CSV reales.
 
-## Contrato CSV
-Separador `;`. Columnas: `fecha;jugador1;intentos1;jugador2;intentos2;ganador`.
-Cada partida tiene un número secreto diferente por jugador. El deshacer retira un intento del contador, aunque no elimina la pista que el jugador ya vio.
+## Pruebas
+`python pruebas/pruebas.py`; benchmark: `python pruebas/benchmark.py cpp_datos/motor.exe` (en Linux, motor). Resultados incluidos: mediana de tres ejecuciones completas, datos sintéticos, Linux. GUI Windows pendiente de prueba manual.
 
-## Autoría, créditos y uso de IA
-Trabajo del equipo Mateo Fernández y Diego García. Se utilizó ChatGPT (OpenAI) como apoyo para elaborar borradores de código, documentación y organización del proyecto. Los integrantes deben revisar, comprender y probar el contenido antes de entregarlo. Python, Tkinter y C++ son tecnologías usadas; consultar sus respectivas documentaciones oficiales. No se incorporaron imágenes de terceros en el código.
-
+## Publicación
+Subir fuentes y documentos a GitHub; crear Release con etiqueta v1.0. Licencia MIT propuesta, confirmar con ambos autores. Código adaptado con asistencia de ChatGPT; revisar y declarar según normas de la universidad.
+Video anterior (Fase 5, no evidencia de esta versión): https://drive.google.com/file/d/1IkBbg10hNz0gPN7zj8Gsyt0WYV3O5xxY/view?usp=drivesdk

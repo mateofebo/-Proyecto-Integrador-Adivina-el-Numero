@@ -1,81 +1,73 @@
-"""Interfaz gráfica inicial para la Fase 3; ejecuta: python interfaz.py"""
 import tkinter as tk
 from tkinter import messagebox
-from logica import Turno, ganador
-from juego import guardar
+import subprocess
+from logica import Juego, obtener_ranking
 
-class App:
-    def __init__(self, raiz):
-        self.raiz = raiz
-        raiz.title("Adivina el Número")
-        self.nombres = []
-        self.cantidades = []
-        self.indice = 0
-        self.turno = None
-        self.etiqueta = tk.Label(raiz, text="Jugador 1: nombre", font=("Arial", 14))
-        self.etiqueta.pack(padx=20, pady=10)
-        self.entrada = tk.Entry(raiz, font=("Arial", 14))
-        self.entrada.pack(pady=8)
-        self.mensaje = tk.Label(raiz, text="Escribe tu nombre para comenzar.", wraplength=350)
-        self.mensaje.pack(pady=8)
-        tk.Button(raiz, text="Aceptar / Intentar", command=self.aceptar).pack(pady=5)
-        tk.Button(raiz, text="Deshacer", command=self.deshacer).pack(pady=5)
-        tk.Button(raiz, text="Nueva partida", command=self.reiniciar).pack(pady=5)
-        self.fase = "nombre"
+BG='#0b1120'; PANEL='#1e293b'; CYAN='#38bdf8'; GREEN='#86efac'; RED='#fca5a5'
+j=None
 
-    def reiniciar(self):
-        self.nombres, self.cantidades, self.indice, self.turno = [], [], 0, None
-        self.fase = "nombre"
-        self.etiqueta.config(text="Jugador 1: nombre")
-        self.mensaje.config(text="Escribe tu nombre para comenzar.")
-        self.entrada.delete(0, tk.END)
+def aviso(texto,color=CYAN):
+    mensaje.config(text=texto,fg=color)
 
-    def aceptar(self):
-        texto = self.entrada.get().strip()
-        if self.fase == "nombre":
-            self.nombres.append(texto or f"Jugador {len(self.nombres)+1}")
-            self.entrada.delete(0, tk.END)
-            if len(self.nombres) == 1:
-                self.etiqueta.config(text="Jugador 2: nombre")
-            else:
-                self.iniciar_turno()
-            return
-        try:
-            mensaje = self.turno.intentar(texto)
-        except ValueError as e:
-            messagebox.showerror("Entrada incorrecta", str(e))
-            return
-        self.mensaje.config(text=f"{mensaje} Intentos: {len(self.turno.intentos)}")
-        self.entrada.delete(0, tk.END)
-        if self.turno.terminado:
-            self.cantidades.append(len(self.turno.intentos))
-            if self.indice == 0:
-                self.indice = 1
-                messagebox.showinfo("Turno terminado", "Ahora juega el segundo participante.")
-                self.iniciar_turno()
-            else:
-                resultado = ganador(self.nombres, self.cantidades)
-                guardar(self.nombres, self.cantidades, resultado)
-                messagebox.showinfo("Resultado", f"Ganador: {resultado}\nIntentos: {self.cantidades}\nResultado guardado en CSV.")
-                self.fase = "final"
-                self.mensaje.config(text="Partida terminada. Pulsa Nueva partida.")
+def actualizar():
+    activo=j is not None and not j.terminado
+    for i,b in enumerate(botones):
+        estado=j.vector[i] if j else 0
+        b.config(text=str(i+1)+(' ×' if estado==1 else ' ✓' if estado==2 else ''),bg=['#0891b2',RED,GREEN][estado],disabledforeground=['#94a3b8','#450a0a','#14532d'][estado],state='normal' if activo and estado==0 and 2 not in j.vector else 'disabled')
+    for campo in (n1,n2,inicio): campo.config(state='disabled' if activo else 'normal')
+    if j:
+        contador.config(text=f'{j.jugadores[0]}: {j.resultados[0]}  |  {j.jugadores[1]}: {j.resultados[1]} intentos')
+        turno.config(text='Turno: '+j.jugadores[j.turno] if activo else 'Partida finalizada')
 
-    def iniciar_turno(self):
-        self.turno = Turno()
-        self.fase = "juego"
-        self.etiqueta.config(text=f"Turno de {self.nombres[self.indice]}")
-        self.mensaje.config(text="Adivina un número del 1 al 20.")
+def iniciar():
+    global j
+    try:
+        j=Juego(n1.get().strip(),n2.get().strip()); actualizar()
+        aviso('Elige un número del 1 al 20')
+    except ValueError as e: aviso(str(e),RED)
 
-    def deshacer(self):
-        if self.fase != "juego":
-            return
-        try:
-            n = self.turno.deshacer()
-            self.mensaje.config(text=f"Intento {n} deshecho. Quedan {len(self.turno.intentos)} intentos.")
-        except ValueError as e:
-            messagebox.showinfo("Deshacer", str(e))
+def jugar(dato):
+    if j is None or j.terminado: return
+    try:
+        pista=j.jugar(dato); actualizar()
+        aviso(pista,GREEN if 2 in j.vector else '#fbbf24')
+        if 2 in j.vector:
+            messagebox.showinfo('Correcto',f'{j.jugadores[j.turno]} acertó en {len(j.intentos)} intentos')
+            terminar_turno()
+    except (ValueError,OSError) as e: aviso(str(e),RED)
 
-if __name__ == "__main__":
-    raiz = tk.Tk()
-    App(raiz)
-    raiz.mainloop()
+def terminar_turno():
+    try:
+        ganador=j.avanzar(); actualizar()
+        aviso('Elige un número del 1 al 20' if ganador is None else 'Resultado: '+ganador,GREEN if ganador is not None else CYAN)
+        if ganador is not None and j.error_ranking: messagebox.showwarning('Ranking', 'Partida guardada. Motor pendiente: '+j.error_ranking)
+    except OSError as e:
+        aviso('No se pudo guardar el historial.',RED)
+        messagebox.showerror('Historial', str(e))
+        j.terminado = True
+        actualizar()
+
+def ranking():
+    try: messagebox.showinfo('Ranking de victorias',obtener_ranking())
+    except (OSError,ValueError,subprocess.SubprocessError) as e: messagebox.showerror('Ranking',str(e))
+
+def boton(texto,accion,color='#7c3aed'):
+    b=tk.Button(v,text=texto,command=accion,bg=color,fg='white',font=('Arial',11,'bold'),relief='flat',width=28); b.pack(pady=3); return b
+
+def etiqueta(texto,color='white',tam=12):
+    l=tk.Label(v,text=texto,bg=BG,fg=color,font=('Arial',tam,'bold'),wraplength=580); l.pack(pady=3); return l
+
+v=tk.Tk(); v.title('Adivina el Número - v1.0'); v.geometry('640x750'); v.configure(bg=BG)
+etiqueta('ADIVINA EL NÚMERO',CYAN,24); etiqueta('Piensa · Adivina · Gana','#94a3b8')
+etiqueta('Jugador 1 (alias)'); n1=tk.Entry(v,font=('Arial',13)); n1.pack()
+etiqueta('Jugador 2 (alias)'); n2=tk.Entry(v,font=('Arial',13)); n2.pack()
+inicio=boton('INICIAR PARTIDA',iniciar)
+turno=etiqueta('Esperando jugadores',CYAN,16); mensaje=etiqueta('Usa alias y comienza la partida')
+cuadricula=tk.Frame(v,bg=BG); cuadricula.pack(pady=8); botones=[]
+for n in range(1,21):
+    b=tk.Button(cuadricula,text=str(n),width=6,height=2,bg=PANEL,fg='white',font=('Arial',12,'bold'),relief='flat',command=lambda n=n:jugar(str(n)))
+    b.grid(row=(n-1)//5,column=(n-1)%5,padx=3,pady=3); botones.append(b)
+etiqueta('Celeste: disponible | Rojo: incorrecto | Verde: correcto','#94a3b8',10)
+contador=etiqueta('Intentos: 0',CYAN,15)
+boton('VER RANKING (C++)',ranking,'#a16207')
+boton('SALIR',v.destroy,'#334155'); actualizar(); v.mainloop()
